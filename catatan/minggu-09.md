@@ -1,0 +1,21 @@
+# Catatan Minggu 09: Exception Handling
+
+## Yang saya kerjakan
+Pada Minggu 9, saya menyesuaikan konstruktor ketiga kelas exception domain agar memberikan pesan error yang informatif dan bebas dari teks `"TODO"`: `PeminjamanBentrokException(String kodeAset)`, `KuotaHabisException(String idPeminjam, int kuota)`, dan `StatusTidakSahException(StatusPeminjaman asal, StatusPeminjaman tujuan)`. Saya juga mengimplementasikan validasi perpindahan status di `Peminjaman.ubahStatus(StatusPeminjaman)` sesuai tabel transisi pada `docs/aturan-bisnis.md`, serta mengimplementasikan `JadwalPeminjaman.ajukan(Peminjaman)` untuk memeriksa bentrok jadwal dan batas kuota laptop sebelum menambahkan peminjaman ke daftar. Selain itu, saya melengkapi pengujian di `core/src/test/java/id/ac/upb/asetpinjam/mahasiswa/PengajuanDanKuotaTest.java` dan memperbarui asumsi **A-07** di `docs/asumsi.md`.
+
+## Keputusan desain
+1. **Validasi transisi status dengan `Map<StatusPeminjaman, Set<StatusPeminjaman>>` (`EnumSet`)**: Pada `Peminjaman`, seluruh perpindahan status yang diizinkan didefinisikan dalam konstanta `TRANSISI_SAH` mengikuti `docs/aturan-bisnis.md` (misalnya `DIAJUKAN` hanya ke `DISETUJUI` atau `DITOLAK`; status akhir `DITOLAK`, `DIBATALKAN`, dan `DIKEMBALIKAN` memakai `EnumSet.noneOf`). Pendekatan tabel deklaratif ini lebih ringkas dan mudah diverifikasi daripada rangkaian `if-else` atau `switch` bersarang.
+2. **Konsistensi state saat gagal**: Baik di `Peminjaman.ubahStatus` maupun `JadwalPeminjaman.ajukan`, seluruh validasi dilakukan sebelum mutasi state (`this.status = baru` atau `tambah(baru)`). Jika exception dilempar, status peminjaman dan isi daftar jadwal tetap tidak berubah.
+3. **Keputusan A-07 (status dalam jadwal dan kuota)**: Status `DITOLAK`, `DIBATALKAN`, dan `DIKEMBALIKAN` tidak menempati jadwal saat cek bentrok, sedangkan status `DIAJUKAN` tidak dihitung dalam kuota laptop. Hanya peminjaman laptop milik peminjam yang sama berstatus `DISETUJUI` atau `DIPINJAM` yang dihitung ke kuota. Keputusan ini dicatat di `docs/asumsi.md` dan diuji di `PengajuanDanKuotaTest.java`.
+
+## Kendala
+Kendala utama adalah memastikan urutan validasi pada `JadwalPeminjaman.ajukan(Peminjaman)` serta penanganan kasus pinggiran seperti masukan `null` pada `ubahStatus(null)` dan `ajukan(null)`, agar pesan exception selalu memuat informasi spesifik yang diminta tes (`kodeAset` pada bentrok, `idPeminjam` dan angka `kuota` pada kuota habis, serta status asal dan tujuan pada status tidak sah). Masalah ini diselesaikan dengan memisahkan pengecekan null di awal, memeriksa `bentrok(baru)` terlebih dahulu sebelum menghitung kuota laptop, dan menguji setiap skenario gagal serta konsistensi state-nya melalui unit test di `PengajuanDanKuotaTest.java`.
+
+## Penggunaan AI
+- Alat yang dipakai: Antigravity 
+- Bagian yang dibantu AI: Perancangan konstruktor pesan exception di `PeminjamanBentrokException`, `KuotaHabisException`, dan `StatusTidakSahException`, implementasi tabel transisi `TRANSISI_SAH` di `Peminjaman.ubahStatus`, logika pengecekan kuota di `JadwalPeminjaman.ajukan`, serta pembuatan kasus uji tambahan di `PengajuanDanKuotaTest`.
+- Prompt utama:
+  1. docs/minggu-09.md bantu saya mengerjakan ini dan jelaskan aturan transisi status dan validasi kuota tanpa langsung commit.
+- Yang saya ubah atau tolak dari saran AI, dan alasannya: Memastikan `Peminjaman.ubahStatus(null)` tetap melempar `StatusTidakSahException` (bukan `NullPointerException` atau `IllegalArgumentException`) agar konsisten dengan aturan bahwa semua perpindahan di luar tabel sah melempar `StatusTidakSahException`, serta memastikan pengecekan kuota hanya menyaring jenis `JenisAset.LAPTOP` dan status `DISETUJUI`/`DIPINJAM` (tidak ikut menghitung `DIAJUKAN` maupun aset jenis `RUANG`/`ALAT_LAB`).
+- Satu hal yang saya pahami lebih baik sekarang: Exception domain (`RuntimeException` turunan `AsetPinjamException`) sebaiknya membawa konteks kegagalan yang jelas lewat konstruktor khusus, dan validasi harus selalu dijalankan sebelum mutasi field/koleksi agar objek tetap berada pada state yang konsisten (*failure atomicity*) ketika exception terjadi.
+,

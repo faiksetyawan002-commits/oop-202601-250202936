@@ -25,12 +25,14 @@ Salin setiap pertanyaan ambigu (nomor 1 sampai 7) ke sini dan jawab. Contoh:
 - Dampak ke kode: `JadwalPeminjaman.bentrok(Peminjaman)` pada `id.ac.upb.asetpinjam.jadwal.JadwalPeminjaman`.
 - Tes yang membuktikan: `BatasBentrokTest.selesaiSamaDenganMulai`, `BatasBentrokTest.mulaiSamaDenganSelesaiTerbalik`, `BatasBentrokTest.rentangSamaPersisBentrok`.
 
-## A-07: status peminjaman yang menempati jadwal
-- Pertanyaan: Apakah peminjaman berstatus `DITOLAK` atau `DIBATALKAN` (serta `DIKEMBALIKAN`) masih menempati jadwal pada pemeriksaan bentrok?
-- Keputusan: Tidak. Peminjaman dengan status `DITOLAK`, `DIBATALKAN`, dan `DIKEMBALIKAN` tidak dianggap menempati jadwal saat memeriksa bentrok, sedangkan status `DIAJUKAN`, `DISETUJUI`, `DIPINJAM`, dan `TERLAMBAT` tetap menempati jadwal.
-- Alasan: Pengajuan yang sudah ditolak, dibatalkan, atau asetnya telah dikembalikan membebaskan slot waktu agar dapat dipinjam kembali oleh peminjam lain.
-- Dampak ke kode: `JadwalPeminjaman.bentrok(Peminjaman)` menggunakan `STATUS_TIDAK_MENEMPATI_JADWAL`.
-- Tes yang membuktikan: `BatasBentrokTest.statusDitolakDibatalkanDanDikembalikanTidakMenghalangiJadwal`.
+## A-07: status peminjaman pada jadwal dan kuota laptop
+- Pertanyaan: Apakah peminjaman berstatus `DITOLAK` atau `DIBATALKAN` (serta `DIKEMBALIKAN`) masih menempati jadwal? Apakah `DIAJUKAN` dihitung dalam kuota laptop?
+- Keputusan:
+  1. Peminjaman dengan status `DITOLAK`, `DIBATALKAN`, dan `DIKEMBALIKAN` tidak menempati jadwal saat memeriksa bentrok, sedangkan `DIAJUKAN`, `DISETUJUI`, `DIPINJAM`, dan `TERLAMBAT` tetap menempati jadwal.
+  2. Status `DIAJUKAN` **tidak** dihitung ke dalam kuota laptop. Kuota laptop hanya menghitung peminjaman berstatus `DISETUJUI` atau `DIPINJAM` milik peminjam yang sama.
+- Alasan: Pengajuan yang ditolak, dibatalkan, atau sudah dikembalikan harus membebaskan slot waktu agar dapat digunakan lagi. Sementara itu, status `DIAJUKAN` belum mendapatkan persetujuan petugas sehingga belum dianggap sebagai laptop yang sedang dipegang oleh peminjam (selaras dengan aturan pada Minggu 9).
+- Dampak ke kode: `JadwalPeminjaman.bentrok(Peminjaman)` (memakai `STATUS_TIDAK_MENEMPATI_JADWAL`) dan `JadwalPeminjaman.ajukan(Peminjaman)` (memakai `STATUS_AKTIF_KUOTA`).
+- Tes yang membuktikan: `BatasBentrokTest.statusDitolakDibatalkanDanDikembalikanTidakMenghalangiJadwal`, `PengajuanDanKuotaTest.pengajuanBerstatusDiajukanTidakDihitungDalamKuotaLaptop`, `PengajuanDanKuotaTest.peminjamanDipinjamJugaDihitungDalamKuotaLaptop`, `PengajuanDanKuotaTest.peminjamanDitolakDibatalkanDikembalikanTidakMenghitungKuotaDanTidakMenempatiJadwal`.
 
 ## Asumsi lain
 
