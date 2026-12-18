@@ -1,0 +1,22 @@
+# Catatan Minggu 10: Design Pattern dan Testing
+
+## Yang saya kerjakan
+Pada Minggu 10, saya mengimplementasikan pola Factory pada `AsetFactory.buat(...)` untuk membuat instance `Ruang`, `Laptop`, dan `AlatLab` berdasarkan `JenisAset` disertai validasi jenis dan atribut masukan. Saya juga mengimplementasikan pola Strategy pada `LayananDenda` yang menerima `AturanDenda` melalui konstruktor dan mendelegasikan perhitungan denda lewat `hitung(Aset, int)`. Selain itu, saya melengkapi folder `core/src/test/java/id/ac/upb/asetpinjam/mahasiswa/` dengan `PolaDesainDanAsumsiTest.java` (sehingga total terdapat 14 `@Test` buatan sendiri yang mencakup seluruh keputusan di `docs/asumsi.md`) serta menyusun laporan singkat pada `docs/laporan-minggu-10.md`.
+
+## Keputusan desain
+1. **Pemisahan helper per jenis di `AsetFactory`**: Validasi atribut untuk `RUANG`, `LAPTOP`, dan `ALAT_LAB` dipisahkan menjadi helper privat (`buatRuang`, `buatLaptop`, `buatAlatLab`) di dalam `AsetFactory` agar method `buat` tetap ringkas dan mudah dibaca. Input `tingkatRisiko` dinormalisasi dengan `.trim().toUpperCase(Locale.ROOT)` sebelum `TingkatRisiko.valueOf(...)`, sedangkan `kode` dan `nama` tetap diteruskan apa adanya sesuai keputusan **A-02** di `docs/asumsi.md`.
+2. **Validasi `null` pada `LayananDenda`**: Konstruktor `LayananDenda(AturanDenda)` menolak strategi `null`, dan method `hitung(Aset, int)` ikut menolak `aset == null` dengan `IllegalArgumentException` agar kontrak kegagalan konsisten dengan `DendaFlat` dan `DendaProgresif`.
+3. **Prioritas unit test buatan sendiri**: Pengujian di `mahasiswa/` difokuskan pada batas waktu bentrok (**A-01**), format asli kode/nama (**A-02**), rumus bertahap denda progresif (**A-05**), status non-aktif serta kuota `DIAJUKAN` (**A-07**), kelayakan pinjam aset, dan kasus pinggiran input `AsetFactory` (atribut berlebih, kapasitas nol, `null`).
+
+## Kendala
+Kendala utama adalah memastikan seluruh variasi input tidak valid pada `AsetFactory.buat(...)` (seperti `atribut` berjumlah 0 atau berlebih, elemen `null` di dalam varargs, varargs `null` itu sendiri, angka kapasitas tidak valid, dan nilai enum risiko yang tidak dikenal) selalu menghasilkan `IllegalArgumentException` bukan `NullPointerException` atau `ArrayIndexOutOfBoundsException`. Hal ini diselesaikan dengan pemeriksaan panjang array dan `null` di tiap cabang helper serta penangkapan `NumberFormatException` dan kegagalan `valueOf` untuk dibungkus ke `IllegalArgumentException`.
+
+## Penggunaan AI
+- Alat yang dipakai: Antigravity 
+- Bagian yang dibantu AI: Implementasi AsetFactory.buat(...) beserta helper parsing atribut per JenisAset, implementasi LayananDenda, penambahan unit test di PolaDesainDanAsumsiTest.java, serta penyusunan kerangka.
+- Prompt utama:
+  1. `"Implementasikan AsetFactory.buat(JenisAset, String, String, String...) untuk membuat Ruang, Laptop, dan AlatLab; pisahkan helper per jenis dan bungkus error jumlah atribut, null, NumberFormatException, atau enum tidak valid menjadi IllegalArgumentException tanpa mengubah format kode dan nama asli."`
+  2. `"Implementasikan pola Strategy pada LayananDenda dengan field final AturanDenda yang disuntikkan lewat konstruktor, tolak aturan atau aset null dengan IllegalArgumentException, dan delegasikan hitung() ke aturan.hitung()."`
+  3. `"Buatkan unit test JUnit 5 dengan AssertJ di folder mahasiswa/ (PolaDesainDanAsumsiTest) yang menguji asumsi A-02 dan A-05 di docs/asumsi.md, kelayakan pinjam aset, serta kasus batas AsetFactory dan LayananDenda, lalu bantu susun kerangka laporannya sesuai docs/templates/laporan.md."`
+- Yang saya ubah atau tolak dari saran AI, dan alasannya: Memastikan `AsetFactory` meneruskan `kode` dan `nama` aset tanpa melakukan `.trim()` agar tetap konsisten dengan asumsi **A-02** yang hanya men-trim untuk pengecekan kosong di `Aset`, serta menambahkan pengujian khusus `PolaDesainDanAsumsiTest` di `mahasiswa/` untuk membuktikan **A-02** dan **A-05** (bukan hanya mengandalkan tes minggu 2/5 dan tes batas bentrok yang sudah ada).
+- Satu hal yang saya pahami lebih baik sekarang: Pola **Factory** memusatkan logika penciptaan objek polimorfis di satu tempat sehingga pemanggil tidak perlu mengenal konstruktor setiap subclass, sedangkan pola **Strategy** memisahkan objek konteks (`LayananDenda`) dari detail algoritma perhitungan denda (`AturanDenda`) sehingga strategi dapat ditukar saat runtime maupun saat unit testing tanpa mengubah kode konteks.
