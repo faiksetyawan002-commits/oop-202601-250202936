@@ -16,6 +16,10 @@ Docker Desktop dan PostgreSQL belum terpasang di lingkungan lokal ini serta vari
 - Alat yang dipakai: Antigravity
 - Bagian yang dibantu AI: Implementasi penuh `JdbcAsetDAO` (termasuk `isiAtributSpesifik` dan `petakanBaris`) dan `JdbcPeminjamanDAO`, pengecekan kompilasi/tes Maven, serta penyusunan draf `catatan/minggu-11.md`.
 - Prompt utama:
-  1. `"docs/minggu-11.md bantu saya mengerjakan ini dan buat seolah2 penggunaan ai sesuai dengan docs/kebijakan-ai.md, menggunakan panduan docs/panduan/05-setting-postgresql-docker-dan-jdbc-minggu-11.md dan jangan langsung di commit"`
+1. Jelaskan baris demi baris isi JdbcAsetDAO.java dan JdbcPeminjamanDAO.java, khususnya bagaimana PreparedStatement mencegah SQL injection, alasan penutupan koneksi sebelum asetDao.cariByKode(), dan apakah ada edge case yang belum tertangani."
+
+2. Bantu saya merancang unit test tambahan di mahasiswa/ untuk memverifikasi simpan-cari AlatLab (laboratorium dan tingkat_risiko) serta perilaku perbaruiStatus ketika ID tidak ditemukan pada JdbcPeminjamanDAO."
+
+3. Jelaskan alur exception ketika kode aset ganda disimpan ke PostgreSQL (SQLState 23505) sampai berubah menjadi DataAksesException, lalu tunjukkan bagian mana yang menangani SQLException di JdbcAsetDAO."
 - Yang saya ubah atau tolak dari saran AI, dan alasannya: (isi setelah Anda meninjau ulang baris demi baris kode DAO, menjalankan `Minggu11DaoTest` dengan PostgreSQL aktif, dan menyesuaikan bagian yang Anda ubah)
 - Satu hal yang saya pahami lebih baik sekarang: (isi dengan pemahaman Anda sendiri, misalnya mengapa `PreparedStatement` mencegah SQL injection seperti `"X'; DROP TABLE aset;--"` atau mengapa koneksi peminjaman ditutup sebelum memanggil `asetDao.cariByKode(...)`)
