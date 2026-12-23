@@ -10,7 +10,7 @@ Pada Minggu 11, saya mengimplementasikan `JdbcAsetDAO` dan `JdbcPeminjamanDAO` d
 4. **Tidak ada SQL di luar kelas DAO**: Seluruh string SQL disimpan sebagai konstanta `private static final` di masing-masing kelas DAO.
 
 ## Kendala
-Docker Desktop dan PostgreSQL belum terpasang di lingkungan lokal ini serta variabel lingkungan `DB_URL` belum diatur, sehingga 10 tes pada `Minggu11DaoTest` saat ini berstatus `Skipped: 10`. Kompilasi modul `core` dan 73 tes Minggu 1–10 berhasil lulus. Setelah Docker Desktop dipasang, `.env` dibuat dari `.env.example`, container `db` dinyalakan (`docker compose up -d`), dan `DB_URL`/`DB_USER`/`DB_PASSWORD` diatur di terminal, tes `Minggu11DaoTest` perlu dijalankan ulang sampai `Skipped: 0`.
+WSL 2 belum aktif di komputer lokal sehingga Docker Desktop belum dapat langsung dipakai tanpa restart Windows. Sebagai alternatif sementara sesuai panduan Minggu 11, PostgreSQL 16 dipasang langsung secara lokal, role dan database `asetpinjam` dibuat manual, lalu `sql/schema.sql` dan `sql/seed.sql` dijalankan lewat `psql`. Selain itu, unduhan via `winget` sempat macet (0 byte) sehingga installer diunduh langsung dengan `curl`. Setelah `.env` dibuat dan `DB_URL`/`DB_USER`/`DB_PASSWORD` dimuat, `Minggu11DaoTest` berjalan penuh dan lulus (`Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`). Docker Desktop tetap perlu dipasang sebelum Minggu 14.
 
 ## Penggunaan AI
 - Alat yang dipakai: Antigravity
