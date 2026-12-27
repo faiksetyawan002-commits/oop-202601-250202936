@@ -1,6 +1,6 @@
-# Sequence Diagram — Pengajuan Peminjaman Aset
+# Sequence Diagram — Pengajuan Peminjaman Aset (Integrasi End-to-End)
 
-Diagram ini memodelkan alur pengajuan peminjaman aset pada sistem **Aset-Pinjam** menggunakan fragmen `alt` untuk memisahkan skenario **bentrok** dan skenario **sukses**.
+Diagram ini memodelkan alur pengajuan peminjaman dari permintaan HTTP (`PeminjamanController`) hingga persistensi PostgreSQL (`JdbcPeminjamanRepository` / `JdbcPeminjamanDAO`), termasuk pemisahan skenario **bentrok/kuota** dan skenario **sukses** dengan fragmen `alt`.
 
 ## Sumber Diagram
 
@@ -9,69 +9,69 @@ Berkas sumber Mermaid mentah: [`sequence-peminjaman.mmd`](./sequence-peminjaman.
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Pengguna as Peminjam
-    participant Katalog as katalog : KatalogAset
-    participant Baru as baru : Peminjaman
-    participant Jadwal as jadwal : JadwalPeminjaman
-    participant Aset as aset : Aset
+    actor Klien as Klien / Swagger UI
+    participant Ctrl as PeminjamanController
+    participant Svc as PeminjamanService
+    participant AsetRepo as AsetRepository (JDBC)
+    participant PinjamRepo as PeminjamanRepository (JDBC)
+    participant Jadwal as JadwalPeminjaman
+    participant Advice as GlobalExceptionHandler
 
-    Pengguna->>Katalog: cari(kata)
-    activate Katalog
-    Katalog-->>Pengguna: List<Aset>
-    deactivate Katalog
+    Klien->>Ctrl: POST /api/peminjaman (AjukanPeminjamanRequest)
+    activate Ctrl
+    Ctrl->>Svc: ajukan(permintaan)
+    activate Svc
 
-    Pengguna->>Baru: new Peminjaman(id, peminjam, aset, mulai, selesai)
-    activate Baru
-    Note right of Baru: Validasi data wajib & selesai.isAfter(mulai)<br/>Status awal = StatusPeminjaman.DIAJUKAN
-    Baru-->>Pengguna: baru
-    deactivate Baru
+    Svc->>AsetRepo: cariByKode(asetKode)
+    activate AsetRepo
+    AsetRepo-->>Svc: Optional<Aset>
+    deactivate AsetRepo
 
-    Pengguna->>Jadwal: ajukan(baru)
+    Svc->>PinjamRepo: cariPeminjamById(peminjamId)
+    activate PinjamRepo
+    PinjamRepo-->>Svc: Optional<Peminjam>
+    deactivate PinjamRepo
+
+    Note over Svc: Cek aset.bisaDipinjam() & batasDurasiJam jika RUANG
+
+    Svc->>PinjamRepo: semua()
+    activate PinjamRepo
+    PinjamRepo-->>Svc: List<Peminjaman>
+    deactivate PinjamRepo
+
+    Svc->>Jadwal: ajukan(baru)
     activate Jadwal
-
-    Jadwal->>Baru: getAset()
-    activate Baru
-    Baru-->>Jadwal: aset
-    deactivate Baru
-
     Jadwal->>Jadwal: bentrok(baru)
-    activate Jadwal
-    Note right of Jadwal: Cek apakah ada peminjaman aktif pada<br/>daftar dengan kode aset sama & waktu tumpang tindih
-    deactivate Jadwal
 
-    alt bentrok == true (Skenario Bentrok)
-        Jadwal--xPengguna: throw PeminjamanBentrokException
-        Note over Pengguna,Jadwal: Pengajuan ditolak, objek baru tidak ditambahkan ke daftar
-    else tidak bentrok (Skenario Sukses)
-        Jadwal->>Aset: getJenis()
-        activate Aset
-        Aset-->>Jadwal: jenis
-        deactivate Aset
-
-        opt jenis == JenisAset.LAPTOP dan laptopAktif >= kuotaLaptop()
-            Jadwal--xPengguna: throw KuotaHabisException
-        end
-
-        Jadwal->>Jadwal: tambah(baru)
-        activate Jadwal
-        Note right of Jadwal: daftar.add(baru)
+    alt bentrok == true atau kuota laptop habis
+        Jadwal--xSvc: throw PeminjamanBentrokException / KuotaHabisException
         deactivate Jadwal
-        Jadwal-->>Pengguna: pengajuan berhasil disimpan
+        Svc--xCtrl: propagate exception
+        Ctrl--xAdvice: tanganiKonflik(e)
+        Advice-->>Klien: HTTP 409 KesalahanApi
+    else tidak bentrok & kuota cukup
+        Note over Jadwal: tambah(baru) ke jadwal sementara
+        Svc->>PinjamRepo: simpan(baru)
+        activate PinjamRepo
+        Note right of PinjamRepo: JdbcPeminjamanDAO INSERT via PreparedStatement
+        PinjamRepo-->>Svc: tersimpan di PostgreSQL
+        deactivate PinjamRepo
+        Svc-->>Ctrl: PeminjamanResponse (status: DIAJUKAN)
+        Ctrl-->>Klien: HTTP 201 Created + JSON PeminjamanResponse
     end
 
-    deactivate Jadwal
+    deactivate Svc
+    deactivate Ctrl
 ```
 
 ## Penjelasan Skenario
 
-1. **Pencarian & Inisialisasi (`1–4`)**:
-   - Peminjam mencari aset yang tersedia melalui `KatalogAset.cari(kata)`.
-   - Peminjam membuat objek `Peminjaman` dengan status awal `StatusPeminjaman.DIAJUKAN`. Konstruktor memvalidasi kelengkapan data serta memastikan `selesai.isAfter(mulai)`.
-2. **Pemeriksaan Jadwal (`5–8`)**:
-   - Peminjam memanggil `JadwalPeminjaman.ajukan(baru)`.
-   - `JadwalPeminjaman` mengambil informasi aset dan memeriksa potensi konflik jadwal melalui `bentrok(baru)`.
-3. **Skenario Bentrok (`alt: bentrok == true`)**:
-   - Apabila waktu peminjaman tumpang tindih untuk aset dengan kode yang sama, `JadwalPeminjaman` langsung melempar `PeminjamanBentrokException` dan objek `baru` tidak ditambahkan ke `daftar`.
-4. **Skenario Sukses (`else: tidak bentrok`)**:
-   - Sistem mengecek jenis aset melalui `aset.getJenis()`. Khusus jenis `JenisAset.LAPTOP`, apabila kuota aktif peminjam sudah mencapai batas `kuotaLaptop()`, sistem melempar `KuotaHabisException`.
-   - Jika seluruh validasi terpenuhi, `JadwalPeminjaman` memanggil `tambah(baru)` untuk memasukkan peminjaman ke dalam `daftar` dengan status `DIAJUKAN`.
+1. **Penerimaan & Validasi Awal (`1–6`)**:
+   - `PeminjamanController` memvalidasi payload `@Valid AjukanPeminjamanRequest` lalu meneruskannya ke `PeminjamanService.ajukan(...)`.
+   - `PeminjamanService` memuat aset dan peminjam dari repository, memeriksa `aset.bisaDipinjam()`, serta memvalidasi batas durasi ruang (`Varian.aktif().batasDurasiJam`).
+2. **Pemeriksaan Jadwal & Kuota (`7–10`)**:
+   - `PeminjamanService` memuat seluruh peminjaman dari `PeminjamanRepository` ke `JadwalPeminjaman` dan memanggil `jadwal.ajukan(baru)`.
+3. **Skenario Konflik (`alt`)**:
+   - Bila jadwal bentrok atau kuota laptop aktif habis, `JadwalPeminjaman` melempar `PeminjamanBentrokException` atau `KuotaHabisException` yang dipetakan oleh `GlobalExceptionHandler` menjadi HTTP `409 Conflict` (`KesalahanApi`).
+4. **Skenario Sukses (`else`)**:
+   - Bila validasi lulus, `PeminjamanService` menyimpan objek ke `PeminjamanRepository` (`JdbcPeminjamanRepository` -> `JdbcPeminjamanDAO` pada profil `jdbc`) dan controller mengembalikan HTTP `201 Created`.

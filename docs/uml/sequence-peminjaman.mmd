@@ -1,53 +1,55 @@
 sequenceDiagram
     autonumber
-    actor Pengguna as Peminjam
-    participant Katalog as katalog : KatalogAset
-    participant Baru as baru : Peminjaman
-    participant Jadwal as jadwal : JadwalPeminjaman
-    participant Aset as aset : Aset
+    actor Klien as Klien / Swagger UI
+    participant Ctrl as PeminjamanController
+    participant Svc as PeminjamanService
+    participant AsetRepo as AsetRepository (JDBC)
+    participant PinjamRepo as PeminjamanRepository (JDBC)
+    participant Jadwal as JadwalPeminjaman
+    participant Advice as GlobalExceptionHandler
 
-    Pengguna->>Katalog: cari(kata)
-    activate Katalog
-    Katalog-->>Pengguna: List<Aset>
-    deactivate Katalog
+    Klien->>Ctrl: POST /api/peminjaman (AjukanPeminjamanRequest)
+    activate Ctrl
+    Ctrl->>Svc: ajukan(permintaan)
+    activate Svc
 
-    Pengguna->>Baru: new Peminjaman(id, peminjam, aset, mulai, selesai)
-    activate Baru
-    Note right of Baru: Validasi data wajib & selesai.isAfter(mulai)<br/>Status awal = StatusPeminjaman.DIAJUKAN
-    Baru-->>Pengguna: baru
-    deactivate Baru
+    Svc->>AsetRepo: cariByKode(asetKode)
+    activate AsetRepo
+    AsetRepo-->>Svc: Optional<Aset>
+    deactivate AsetRepo
 
-    Pengguna->>Jadwal: ajukan(baru)
+    Svc->>PinjamRepo: cariPeminjamById(peminjamId)
+    activate PinjamRepo
+    PinjamRepo-->>Svc: Optional<Peminjam>
+    deactivate PinjamRepo
+
+    Note over Svc: Cek aset.bisaDipinjam() & batasDurasiJam jika RUANG
+
+    Svc->>PinjamRepo: semua()
+    activate PinjamRepo
+    PinjamRepo-->>Svc: List<Peminjaman>
+    deactivate PinjamRepo
+
+    Svc->>Jadwal: ajukan(baru)
     activate Jadwal
-
-    Jadwal->>Baru: getAset()
-    activate Baru
-    Baru-->>Jadwal: aset
-    deactivate Baru
-
     Jadwal->>Jadwal: bentrok(baru)
-    activate Jadwal
-    Note right of Jadwal: Cek apakah ada peminjaman aktif pada<br/>daftar dengan kode aset sama & waktu tumpang tindih
-    deactivate Jadwal
 
-    alt bentrok == true (Skenario Bentrok)
-        Jadwal--xPengguna: throw PeminjamanBentrokException
-        Note over Pengguna,Jadwal: Pengajuan ditolak, objek baru tidak ditambahkan ke daftar
-    else tidak bentrok (Skenario Sukses)
-        Jadwal->>Aset: getJenis()
-        activate Aset
-        Aset-->>Jadwal: jenis
-        deactivate Aset
-
-        opt jenis == JenisAset.LAPTOP dan laptopAktif >= kuotaLaptop()
-            Jadwal--xPengguna: throw KuotaHabisException
-        end
-
-        Jadwal->>Jadwal: tambah(baru)
-        activate Jadwal
-        Note right of Jadwal: daftar.add(baru)
+    alt bentrok == true atau kuota laptop habis
+        Jadwal--xSvc: throw PeminjamanBentrokException / KuotaHabisException
         deactivate Jadwal
-        Jadwal-->>Pengguna: pengajuan berhasil disimpan
+        Svc--xCtrl: propagate exception
+        Ctrl--xAdvice: tanganiKonflik(e)
+        Advice-->>Klien: HTTP 409 KesalahanApi
+    else tidak bentrok & kuota cukup
+        Note over Jadwal: tambah(baru) ke jadwal sementara
+        Svc->>PinjamRepo: simpan(baru)
+        activate PinjamRepo
+        Note right of PinjamRepo: JdbcPeminjamanDAO INSERT via PreparedStatement
+        PinjamRepo-->>Svc: tersimpan di PostgreSQL
+        deactivate PinjamRepo
+        Svc-->>Ctrl: PeminjamanResponse (status: DIAJUKAN)
+        Ctrl-->>Klien: HTTP 201 Created + JSON PeminjamanResponse
     end
 
-    deactivate Jadwal
+    deactivate Svc
+    deactivate Ctrl

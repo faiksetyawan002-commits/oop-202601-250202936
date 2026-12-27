@@ -2,12 +2,14 @@ package id.ac.upb.asetpinjam.api.aset;
 
 import id.ac.upb.asetpinjam.factory.AsetFactory;
 import id.ac.upb.asetpinjam.model.Aset;
+import id.ac.upb.asetpinjam.model.JenisAset;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.stereotype.Service;
 
 /**
- * Minggu 12: logika aplikasi di antara controller dan repository.
- * Gunakan AsetFactory dari modul core untuk membuat objek aset (jangan membuat sendiri per jenis di sini).
+ * Minggu 12-14: logika aplikasi di antara controller dan repository.
+ * Menggunakan AsetFactory dari modul core untuk membuat objek aset.
  */
 @Service
 public class AsetService {
@@ -44,9 +46,28 @@ public class AsetService {
     }
 
     public List<AsetResponse> semua() {
+        return cariDenganFilter(null, null);
+    }
+
+    public List<AsetResponse> cariDenganFilter(String kataKunci, JenisAset jenis) {
+        String kataKunciLower = kataKunci == null ? "" : kataKunci.trim().toLowerCase(Locale.ROOT);
         return repository.semua().stream()
+                .filter(aset -> jenis == null || aset.getJenis() == jenis)
+                .filter(aset -> kataKunciLower.isEmpty()
+                        || aset.getKode().toLowerCase(Locale.ROOT).contains(kataKunciLower)
+                        || aset.getNama().toLowerCase(Locale.ROOT).contains(kataKunciLower))
                 .map(AsetResponse::dari)
                 .toList();
+    }
+
+    public AsetResponse perbarui(String kode, AsetUpdateRequest permintaan) {
+        Aset aset = repository.cariByKode(kode)
+                .orElseThrow(() -> new AsetTidakDitemukanException(kode));
+        aset.setNama(permintaan.nama());
+        aset.setStatus(permintaan.status());
+        aset.setKondisi(permintaan.kondisi());
+        repository.perbarui(aset);
+        return AsetResponse.dari(aset);
     }
 
     /** Tidak ketemu melempar AsetTidakDitemukanException. */

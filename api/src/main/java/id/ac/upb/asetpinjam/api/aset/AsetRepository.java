@@ -4,7 +4,7 @@ import id.ac.upb.asetpinjam.model.Aset;
 import java.util.List;
 import java.util.Optional;
 
-/** DISEDIAKAN dosen. Kontrak penyimpanan aset untuk lapisan API. Minggu 14: tulis implementasi JDBC. */
+/** Kontrak penyimpanan aset untuk lapisan API. */
 public interface AsetRepository {
 
     void simpan(Aset aset);
@@ -12,6 +12,10 @@ public interface AsetRepository {
     Optional<Aset> cariByKode(String kode);
 
     List<Aset> semua();
+
+    default void perbarui(Aset aset) {
+        simpan(aset);
+    }
 
     /** True jika ada yang terhapus. */
     boolean hapus(String kode);
